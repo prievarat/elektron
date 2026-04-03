@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Töltéseloszlás Szimulátor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            /* Dizájn Brief Színek */
+            --primary-300: #F9C97A; --primary-500: #F4A329; --primary-700: #B45309;
+            --secondary-300: #7EDAD6; --secondary-500: #2BB6B4; --secondary-700: #0F766E;
+            --accent-300: #F49DB8; --accent-500: #E8467B; --accent-700: #A61E4D;
+            --bg: #FFF7F2; --surface: #FFFFFF; --surface-alt: #F5F7FA; --border: #E6E9EF;
+            --text: #1F2937; --text-2: #4B5563; --text-muted: #6B7280; --text-inverse: #FFFFFF;
+            --success: #2F9E44; --warning: #F59F00; --error: #D92D20; --info: #2563EB;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            margin: 0;
+            box-sizing: border-box;
+        }
+
+        /* UI Kártya */
+        .glass-card {
+            background-color: var(--surface);
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            border: 1px solid var(--border);
+            width: 100%;
+            max-width: 800px;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        /* Fémrúd */
+        .metal-rod {
+            width: 100%;
+            height: 48px;
+            border-radius: 9999px;
+            background-color: var(--border);
+            position: relative;
+            box-shadow: inset 0 4px 6px rgba(0,0,0,0.1);
+            transition: background 0.3s ease;
+            overflow: hidden;
+            margin: 2rem 0;
+        }
+
+        /* Elektron */
+        .electron {
+            width: 12px;
+            height: 12px;
+            background-color: var(--info);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%) translateX(-50%);
+            box-shadow: 0 2px 4px rgba(37, 99, 235, 0.4);
+            /* A CSS transition-t levesszük a left-ről, hogy azonnal kövesse a JS-t */
+            transition: opacity 0.3s ease; 
+        }
+
+        /* Csúszka stílusok - Cross-browser */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: transparent;
+            position: relative;
+            z-index: 10;
+            height: 30px; 
+            outline: none;
+        }
+        
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: var(--border);
+            border-radius: 4px;
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: var(--primary-500);
+            cursor: pointer;
+            margin-top: -8px; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            background: var(--primary-700);
+            transform: scale(1.1);
+        }
+
+        input[type=range]::-moz-range-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        input[type=range]::-moz-range-thumb {
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: var(--primary-500);
+            cursor: pointer;
+            border: none; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        input[type=range]::-moz-range-thumb:hover {
+            background: var(--primary-700);
+            transform: scale(1.1);
+        }
+
+        .data-panel {
+            background-color: var(--surface-alt);
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .step-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background-color: var(--surface);
+            color: var(--text);
+            font-weight: 600;
+            font-size: 1.1rem;
+            border: 2px solid var(--border);
+            transition: all 0.2s ease;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .step-btn:hover {
+            background-color: var(--surface-alt);
+            border-color: var(--primary-300);
+            color: var(--primary-700);
+        }
+        
+        .step-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="glass-card">
+        <div class="text-center">
+            <h1 class="text-2xl font-semibold mb-2">Töltéseloszlás Egyenes Vezetőn</h1>
+            <p class="text-[var(--text-muted)] text-sm">
+                A Coulomb-taszítás miatt az elektronok igyekeznek minél távolabb kerülni egymástól.
+                Figyeld meg a gyors, szimmetrikus beállást az egyensúlyi állapotba!
+            </p>
+        </div>
+
+        <div id="metalRod" class="metal-rod">
+            </div>
+
+        <div class="data-panel">
+            <div>
+                <span class="text-xs text-[var(--text-muted)] uppercase tracking-wider font-semibold">Töltések száma (N)</span>
+                <div id="nDisplay" class="text-3xl font-bold text-[var(--primary-700)]">0</div>
+            </div>
+            <div class="text-right">
+                <span class="text-xs text-[var(--text-muted)] uppercase tracking-wider font-semibold">Modell állapota</span>
+                <div id="modelDisplay" class="text-lg font-semibold text-[var(--secondary-700)]">Diszkrét (Részecskék)</div>
+            </div>
+        </div>
+
+        <div class="w-full flex flex-col gap-2">
+            <div class="relative w-full h-6">
+                <div class="absolute left-0 top-0 text-xs font-semibold text-[var(--text-muted)]">Diszkrét</div>
+                <div class="absolute top-0 text-xs font-semibold text-[var(--text-muted)]" style="left: 20%; transform: translateX(-50%);">Folytonos (λ)</div>
+            </div>
+            
+            <div class="relative w-full flex items-center h-10">
+                <input type="range" id="chargeSlider" min="0" max="200" value="0">
+                <div class="absolute w-0.5 bg-[var(--text-muted)] pointer-events-none z-0" style="left: 20%; top: 8px; bottom: 8px; opacity: 0.5;"></div>
+            </div>
+
+            <div class="flex items-center gap-3 mt-2">
+                <button id="btnMinus" class="step-btn" aria-label="Mínusz 1 elektron">-1</button>
+                <button id="btnAdd" class="step-btn" aria-label="Plusz 1 elektron">+1</button>
+                <span class="text-sm text-[var(--text-muted)] ml-2">Finomhangolás</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const slider = document.getElementById('chargeSlider');
+        const btnAdd = document.getElementById('btnAdd');
+        const btnMinus = document.getElementById('btnMinus');
+        const rod = document.getElementById('metalRod');
+        const nDisplay = document.getElementById('nDisplay');
+        const modelDisplay = document.getElementById('modelDisplay');
+
+        let N = 0;
+        const THRESHOLD = 40; 
+        const MAX_N = 200;
+        let particles = [];
+        let animationFrameId;
+
+        // FIZIKAI MOTOR KONSTANSOK - FESZES EGYENSÚLY
+        const REPULSION = 4000; // Drasztikusan megnövelt taszítóerő az azonnali reakcióért
+        const DAMPING = 0.25;   // Nagyon erős "fékezés" (0.25 = a sebesség 75%-a elvész minden képkockán), így nincs oszcilláció
+        const MARGIN = 18;      // Hogy ne lógjanak ki a rúd lekerekítéséből
+
+        class Particle {
+            constructor(id, totalIndex, totalCount, rodWidth) {
+                this.id = id;
+                
+                // Matematikailag tökéletes, mikroszkopikus szimmetrikus elosztás a középpont körül
+                const center = rodWidth / 2;
+                const microscopicOffset = (totalIndex - (totalCount - 1) / 2) * 0.1;
+                
+                this.x = center + microscopicOffset;
+                this.v = 0;
+                
+                this.element = document.createElement('div');
+                this.element.className = 'electron';
+                rod.appendChild(this.element);
+            }
+        }
+
+        function physicsLoop() {
+            if (N > THRESHOLD || N === 0) {
+                cancelAnimationFrame(animationFrameId);
+                return;
+            }
+
+            const rodWidth = rod.clientWidth;
+            let totalVelocity = 0;
+
+            // 1. ERŐK KISZÁMÍTÁSA (Coulomb törvény ponttöltésekre)
+            for (let i = 0; i < particles.length; i++) {
+                let force = 0;
+                for (let j = 0; j < particles.length; j++) {
+                    if (i === j) continue;
+                    
+                    let dx = particles[i].x - particles[j].x;
+                    let dist = Math.abs(dx);
+                    
+                    // Lágyítás (softening), hogy ne osszunk nullával
+                    if (dist < 0.5) dist = 0.5; 
+                    
+                    let coulomb = REPULSION / (dist * dist);
+                    force += Math.sign(dx) * coulomb;
+                }
+                
+                particles[i].v = (particles[i].v + force) * DAMPING;
+                
+                // Sebesség korlátozása
+                if (particles[i].v > 30) particles[i].v = 30;
+                if (particles[i].v < -30) particles[i].v = -30;
+
+                totalVelocity += Math.abs(particles[i].v);
+            }
+
+            // 2. POZÍCIÓK FRISSÍTÉSE & HATÁROK
+            for(let i = 0; i < particles.length; i++) {
+                particles[i].x += particles[i].v;
+
+                if (particles[i].x < MARGIN) {
+                    particles[i].x = MARGIN;
+                    particles[i].v = 0;
+                }
+                if (particles[i].x > rodWidth - MARGIN) {
+                    particles[i].x = rodWidth - MARGIN;
+                    particles[i].v = 0;
+                }
+            }
+
+            // 3. DOM FRISSÍTÉSE
+            particles.forEach(p => p.element.style.left = `${p.x}px`);
+            
+            // Ha a rendszer gyakorlatilag nyugalomban van, leállítjuk a hurkot a teljesítmény optimalizálásáért
+            if (totalVelocity < 0.01) {
+                cancelAnimationFrame(animationFrameId);
+                return;
+            }
+
+            animationFrameId = requestAnimationFrame(physicsLoop);
+        }
+
+        function updateState(newN) {
+            if (newN < 0) newN = 0;
+            if (newN > MAX_N) newN = MAX_N;
+            
+            N = newN;
+            slider.value = N;
+            nDisplay.textContent = N;
+            const rodWidth = rod.clientWidth;
+
+            if (N <= THRESHOLD) {
+                modelDisplay.textContent = "Diszkrét (Részecskék)";
+                modelDisplay.style.color = "var(--secondary-700)";
+                rod.style.background = "var(--border)";
+                
+                // Minden állapotváltozásnál újrageneráljuk őket a tökéletes szimmetria megőrzéséhez
+                particles.forEach(p => {
+                    if(p.element.parentNode) rod.removeChild(p.element);
+                });
+                particles = [];
+                
+                for(let i = 0; i < N; i++) {
+                    particles.push(new Particle(i, i, N, rodWidth));
+                }
+
+                particles.forEach(p => p.element.style.opacity = 1);
+                
+                cancelAnimationFrame(animationFrameId);
+                physicsLoop();
+
+            } else {
+                modelDisplay.textContent = "Folytonos (Töltéssűrűség: λ)";
+                modelDisplay.style.color = "var(--accent-700)";
+                
+                particles.forEach(p => p.element.style.opacity = 0);
+
+                const intensityRatio = (N - THRESHOLD) / (MAX_N - THRESHOLD);
+                const baseColor = `rgb(230, 233, 239)`;
+                const heatColor = `rgba(232, 70, 123, ${0.2 + (intensityRatio * 0.8)})`; 
+
+                rod.style.background = `linear-gradient(90deg, 
+                    ${heatColor} 0%, 
+                    ${baseColor} 15%, 
+                    ${baseColor} 85%, 
+                    ${heatColor} 100%)`;
+            }
+        }
+
+        slider.addEventListener('input', (e) => updateState(parseInt(e.target.value)));
+        btnAdd.addEventListener('click', () => updateState(N + 1));
+        btnMinus.addEventListener('click', () => updateState(N - 1));
+
+        window.addEventListener('resize', () => {
+            if (N <= THRESHOLD) {
+                updateState(N); // Újrarakás az arányok megőrzéséhez
+            }
+        });
+
+        updateState(0);
+    </script>
+</body>
+</html>
